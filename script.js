@@ -11,7 +11,101 @@ const hexCode=document.getElementById("hexCode");
 const copyBtn=document.getElementById("copyBtn");
 const colorList=document.getElementById("colorList");
 
+const rgbMode=document.getElementById("rgbMode");
+const wheelMode=document.getElementById("wheelMode");
+
+const rgbPanel=document.getElementById("rgbPanel");
+const wheelPanel=document.getElementById("wheelPanel");
+
+const colorWheel=document.getElementById("colorWheel");
+
+function rgbToHex(r,g,b){
+return"#"+[r,g,b].map(x=>{
+const h=Number(x).toString(16);
+return h.length==1?"0"+h:h;
+}).join("").toUpperCase();
+}
+
+function hexToRgb(hex){
+hex=hex.replace("#","");
+
+return{
+r:parseInt(hex.substring(0,2),16),
+g:parseInt(hex.substring(2,4),16),
+b:parseInt(hex.substring(4,6),16)
+};
+}
+
+function updateColor(){
+
+const r=parseInt(red.value);
+const g=parseInt(green.value);
+const b=parseInt(blue.value);
+
+rValue.textContent=r;
+gValue.textContent=g;
+bValue.textContent=b;
+
+const hex=rgbToHex(r,g,b);
+
+preview.style.background=hex;
+hexCode.textContent=hex;
+colorWheel.value=hex;
+
+}
+
+red.oninput=updateColor;
+green.oninput=updateColor;
+blue.oninput=updateColor;
+
+colorWheel.oninput=function(){
+
+const rgb=hexToRgb(this.value);
+
+red.value=rgb.r;
+green.value=rgb.g;
+blue.value=rgb.b;
+
+updateColor();
+
+};
+
+rgbMode.onclick=function(){
+
+rgbMode.classList.add("active");
+wheelMode.classList.remove("active");
+
+rgbPanel.style.display="block";
+wheelPanel.style.display="none";
+
+};
+
+wheelMode.onclick=function(){
+
+wheelMode.classList.add("active");
+rgbMode.classList.remove("active");
+
+rgbPanel.style.display="none";
+wheelPanel.style.display="flex";
+
+};
+
+copyBtn.onclick=function(){
+
+navigator.clipboard.writeText(hexCode.textContent);
+
+copyBtn.innerHTML="✅ Copied";
+
+setTimeout(function(){
+
+copyBtn.innerHTML="📋 Copy";
+
+},1500);
+
+};
+
 const colors=[
+
 {name:"White",hex:"#FFFFFF"},
 {name:"Black",hex:"#000000"},
 {name:"Red",hex:"#FF0000"},
@@ -36,61 +130,18 @@ const colors=[
 {name:"Indigo",hex:"#4B0082"},
 {name:"Coral",hex:"#FF7F50"},
 {name:"Chocolate",hex:"#D2691E"},
-{name:"Sky Blue",hex:"#87CEEB"}
+{name:"Sky Blue",hex:"#87CEEB"},
+{name:"Crimson",hex:"#DC143C"},
+{name:"Turquoise",hex:"#40E0D0"},
+{name:"Khaki",hex:"#F0E68C"},
+{name:"Salmon",hex:"#FA8072"},
+{name:"Lavender",hex:"#E6E6FA"}
 ];
 
-function rgbToHex(r,g,b){
-return"#"+[r,g,b].map(x=>{
-const h=Number(x).toString(16);
-return h.length===1?"0"+h:h;
-}).join("").toUpperCase();
-}
-
-function hexToRgb(hex){
-hex=hex.replace("#","");
-return{
-r:parseInt(hex.substring(0,2),16),
-g:parseInt(hex.substring(2,4),16),
-b:parseInt(hex.substring(4,6),16)
-};
-}
-
-function updateColor(){
-
-const r=parseInt(red.value);
-const g=parseInt(green.value);
-const b=parseInt(blue.value);
-
-rValue.textContent=r;
-gValue.textContent=g;
-bValue.textContent=b;
-
-const hex=rgbToHex(r,g,b);
-
-preview.style.background=hex;
-hexCode.textContent=hex;
-
-}
-
-red.addEventListener("input",updateColor);
-green.addEventListener("input",updateColor);
-blue.addEventListener("input",updateColor);
-
-copyBtn.onclick=()=>{
-
-navigator.clipboard.writeText(hexCode.textContent);
-
-copyBtn.textContent="✅ Copied";
-
-setTimeout(()=>{
-copyBtn.textContent="📋 Copy";
-},1500);
-
-};
-
-colors.forEach(color=>{
+colors.forEach(function(color){
 
 const item=document.createElement("div");
+
 item.className="colorItem";
 
 item.innerHTML=`
@@ -102,7 +153,9 @@ item.innerHTML=`
 </div>
 `;
 
-item.onclick=()=>{
+item.onclick=function(){
+
+colorWheel.value=color.hex;
 
 const rgb=hexToRgb(color.hex);
 
@@ -120,6 +173,64 @@ behavior:"smooth"
 };
 
 colorList.appendChild(item);
+
+});
+
+function setColorFromHex(hex){
+
+const rgb=hexToRgb(hex);
+
+red.value=rgb.r;
+green.value=rgb.g;
+blue.value=rgb.b;
+
+updateColor();
+
+}
+
+function randomColor(){
+
+const r=Math.floor(Math.random()*256);
+const g=Math.floor(Math.random()*256);
+const b=Math.floor(Math.random()*256);
+
+red.value=r;
+green.value=g;
+blue.value=b;
+
+updateColor();
+
+}
+
+window.addEventListener("load",function(){
+
+rgbPanel.style.display="block";
+wheelPanel.style.display="none";
+
+rgbMode.classList.add("active");
+wheelMode.classList.remove("active");
+
+setColorFromHex("#000000");
+
+});
+
+document.addEventListener("keydown",function(e){
+
+if(e.key==="c" && e.ctrlKey){
+
+e.preventDefault();
+
+navigator.clipboard.writeText(hexCode.textContent);
+
+copyBtn.innerHTML="✅ Copied";
+
+setTimeout(function(){
+
+copyBtn.innerHTML="📋 Copy";
+
+},1500);
+
+}
 
 });
 
