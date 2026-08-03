@@ -76,6 +76,11 @@ rgbMode.classList.add("active");
 wheelMode.classList.remove("active");
 
 rgbPanel.style.display="block";
+
+document.querySelectorAll(".sliderBox").forEach(e=>{
+e.style.display="block";
+});
+
 wheelPanel.style.display="none";
 
 };
@@ -85,7 +90,12 @@ wheelMode.onclick=function(){
 wheelMode.classList.add("active");
 rgbMode.classList.remove("active");
 
-rgbPanel.style.display="none";
+rgbPanel.style.display="block";
+
+document.querySelectorAll(".sliderBox").forEach(e=>{
+e.style.display="none";
+});
+
 wheelPanel.style.display="flex";
 
 };
