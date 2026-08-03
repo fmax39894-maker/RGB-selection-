@@ -3,7 +3,7 @@
 <head>
 
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 
 <title>RGB & HEX Color Picker</title>
 
@@ -21,7 +21,7 @@
 Professional Color Picker
 </p>
 
-<!-- Floating Buttons -->
+<!-- Mode Buttons -->
 
 <div class="modeBar">
 
@@ -35,7 +35,7 @@ Professional Color Picker
 
 </div>
 
-<!-- Preview Always Visible -->
+<!-- Preview -->
 
 <div class="previewSection">
 
@@ -50,9 +50,7 @@ readonly
 value="#000000">
 
 <button id="copyBtn">
-
 📋 Copy
-
 </button>
 
 </div>
@@ -77,13 +75,8 @@ value="#000000">
 <div class="slider">
 
 <label>
-
 Red
-
-<span id="rValue">
-0
-</span>
-
+<span id="rValue">0</span>
 </label>
 
 <input
@@ -98,13 +91,8 @@ value="0">
 <div class="slider">
 
 <label>
-
 Green
-
-<span id="gValue">
-0
-</span>
-
+<span id="gValue">0</span>
 </label>
 
 <input
@@ -119,13 +107,8 @@ value="0">
 <div class="slider">
 
 <label>
-
 Blue
-
-<span id="bValue">
-0
-</span>
-
+<span id="bValue">0</span>
 </label>
 
 <input
@@ -139,16 +122,24 @@ value="0">
 
 </div>
 
-<h2>
+<!-- Search -->
 
-Common Colours
+<div class="searchBox">
 
-</h2>
+<input
+type="text"
+id="search"
+placeholder="🔍 Search colour name or HEX...">
+
+</div>
+
+<!-- Colour List -->
+
+<h2>Common Colours</h2>
 
 <div
 id="colorGrid"
 class="colorGrid">
-
 </div>
 
 </div>
