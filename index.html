@@ -1,35 +1,67 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+
 <title>RGB & HEX Color Picker</title>
 
 <link rel="stylesheet" href="style.css">
+
 </head>
 
 <body>
 
 <div class="container">
 
-<h1>🎨 RGB & HEX Color Picker</h1>
-<p class="subtitle">Choose a mode below</p>
+<h1>🎨 RGB & HEX Picker</h1>
 
-<!-- Floating Toggle Buttons -->
-<div class="modeSwitch">
+<p class="subtitle">
+Professional Color Picker
+</p>
 
-<button id="rgbMode" class="modeBtn active">
+<!-- Floating Buttons -->
+
+<div class="modeBar">
+
+<button id="rgbBtn" class="modeBtn active">
 🎚 RGB
 </button>
 
-<button id="wheelMode" class="modeBtn">
-🎨 Color Wheel
+<button id="wheelBtn" class="modeBtn">
+🎨 Wheel
 </button>
 
 </div>
 
-<!-- Color Wheel Panel -->
-<div id="wheelPanel" class="panel" style="display:none;">
+<!-- Preview Always Visible -->
+
+<div class="previewSection">
+
+<div id="preview"></div>
+
+<div class="hexContainer">
+
+<input
+type="text"
+id="hexCode"
+readonly
+value="#000000">
+
+<button id="copyBtn">
+
+📋 Copy
+
+</button>
+
+</div>
+
+</div>
+
+<!-- Color Wheel -->
+
+<div id="wheelPanel">
 
 <input
 type="color"
@@ -38,30 +70,20 @@ value="#000000">
 
 </div>
 
-<!-- RGB Panel -->
-<div id="rgbPanel" class="panel">
+<!-- RGB Sliders -->
 
-<div class="previewSection">
+<div id="rgbPanel">
 
-<div id="preview"></div>
-
-<div class="hexBox">
-
-<span id="hexCode">#000000</span>
-
-<button id="copyBtn">
-📋 Copy
-</button>
-
-</div>
-
-</div>
-
-<div class="sliderBox">
+<div class="slider">
 
 <label>
-Red :
-<span id="rValue">0</span>
+
+Red
+
+<span id="rValue">
+0
+</span>
+
 </label>
 
 <input
@@ -73,11 +95,16 @@ value="0">
 
 </div>
 
-<div class="sliderBox">
+<div class="slider">
 
 <label>
-Green :
-<span id="gValue">0</span>
+
+Green
+
+<span id="gValue">
+0
+</span>
+
 </label>
 
 <input
@@ -89,11 +116,16 @@ value="0">
 
 </div>
 
-<div class="sliderBox">
+<div class="slider">
 
 <label>
-Blue :
-<span id="bValue">0</span>
+
+Blue
+
+<span id="bValue">
+0
+</span>
+
 </label>
 
 <input
@@ -107,11 +139,15 @@ value="0">
 
 </div>
 
-<h2>Common Colors</h2>
+<h2>
 
-<div id="colorList" class="colorGrid">
+Common Colours
 
-<!-- Filled by JavaScript -->
+</h2>
+
+<div
+id="colorGrid"
+class="colorGrid">
 
 </div>
 
