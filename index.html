@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RGB & HEX Color Picker</title>
+
+<link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>🎨 RGB & HEX Color Picker</h1>
+    <p class="subtitle">
+        Select RGB values or choose a common color.
+    </p>
+
+    <div class="previewSection">
+
+        <div id="preview"></div>
+
+        <div class="hexBox">
+
+            <span id="hexCode">#000000</span>
+
+            <button id="copyBtn">
+                📋 Copy
+            </button>
+
+        </div>
+
+    </div>
+
+    <div class="sliderBox">
+
+        <label>
+            Red :
+            <span id="rValue">0</span>
+        </label>
+
+        <input
+            type="range"
+            id="red"
+            min="0"
+            max="255"
+            value="0">
+
+    </div>
+
+    <div class="sliderBox">
+
+        <label>
+            Green :
+            <span id="gValue">0</span>
+        </label>
+
+        <input
+            type="range"
+            id="green"
+            min="0"
+            max="255"
+            value="0">
+
+    </div>
+
+    <div class="sliderBox">
+
+        <label>
+            Blue :
+            <span id="bValue">0</span>
+        </label>
+
+        <input
+            type="range"
+            id="blue"
+            min="0"
+            max="255"
+            value="0">
+
+    </div>
+
+    <h2>Common Colors</h2>
+
+    <div id="colorList" class="colorGrid">
+
+        <!-- Filled automatically by script.js -->
+
+    </div>
+
+</div>
+
+<script src="script.js"></script>
+
+</body>
+</html>
