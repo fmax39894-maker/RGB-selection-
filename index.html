@@ -12,82 +12,108 @@
 
 <div class="container">
 
-    <h1>🎨 RGB & HEX Color Picker</h1>
-    <p class="subtitle">
-        Select RGB values or choose a common color.
-    </p>
+<h1>🎨 RGB & HEX Color Picker</h1>
+<p class="subtitle">Choose a mode below</p>
 
-    <div class="previewSection">
+<!-- Floating Toggle Buttons -->
+<div class="modeSwitch">
 
-        <div id="preview"></div>
+<button id="rgbMode" class="modeBtn active">
+🎚 RGB
+</button>
 
-        <div class="hexBox">
+<button id="wheelMode" class="modeBtn">
+🎨 Color Wheel
+</button>
 
-            <span id="hexCode">#000000</span>
+</div>
 
-            <button id="copyBtn">
-                📋 Copy
-            </button>
+<!-- Color Wheel Panel -->
+<div id="wheelPanel" class="panel" style="display:none;">
 
-        </div>
+<input
+type="color"
+id="colorWheel"
+value="#000000">
 
-    </div>
+</div>
 
-    <div class="sliderBox">
+<!-- RGB Panel -->
+<div id="rgbPanel" class="panel">
 
-        <label>
-            Red :
-            <span id="rValue">0</span>
-        </label>
+<div class="previewSection">
 
-        <input
-            type="range"
-            id="red"
-            min="0"
-            max="255"
-            value="0">
+<div id="preview"></div>
 
-    </div>
+<div class="hexBox">
 
-    <div class="sliderBox">
+<span id="hexCode">#000000</span>
 
-        <label>
-            Green :
-            <span id="gValue">0</span>
-        </label>
+<button id="copyBtn">
+📋 Copy
+</button>
 
-        <input
-            type="range"
-            id="green"
-            min="0"
-            max="255"
-            value="0">
+</div>
 
-    </div>
+</div>
 
-    <div class="sliderBox">
+<div class="sliderBox">
 
-        <label>
-            Blue :
-            <span id="bValue">0</span>
-        </label>
+<label>
+Red :
+<span id="rValue">0</span>
+</label>
 
-        <input
-            type="range"
-            id="blue"
-            min="0"
-            max="255"
-            value="0">
+<input
+type="range"
+id="red"
+min="0"
+max="255"
+value="0">
 
-    </div>
+</div>
 
-    <h2>Common Colors</h2>
+<div class="sliderBox">
 
-    <div id="colorList" class="colorGrid">
+<label>
+Green :
+<span id="gValue">0</span>
+</label>
 
-        <!-- Filled automatically by script.js -->
+<input
+type="range"
+id="green"
+min="0"
+max="255"
+value="0">
 
-    </div>
+</div>
+
+<div class="sliderBox">
+
+<label>
+Blue :
+<span id="bValue">0</span>
+</label>
+
+<input
+type="range"
+id="blue"
+min="0"
+max="255"
+value="0">
+
+</div>
+
+</div>
+
+<h2>Common Colors</h2>
+
+<div id="colorList" class="colorGrid">
+
+<!-- Filled by JavaScript -->
+
+</div>
 
 </div>
 
