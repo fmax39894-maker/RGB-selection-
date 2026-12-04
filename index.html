@@ -1,150 +1,77 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-<title>RGB & HEX Color Picker</title>
-
-<link rel="stylesheet" href="style.css">
-
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Safe Link Extractor</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#141c31;--line:#2a3858;--text:#edf2ff;--muted:#9eacc9;--accent:#7c9cff}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(135deg,#0b1020,#111b34);font:16px system-ui,sans-serif;color:var(--text);padding:24px}
+main{max-width:900px;margin:32px auto;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:24px;box-shadow:0 20px 60px #0005}
+h1{margin:0 0 8px;font-size:clamp(25px,5vw,36px)}p{color:var(--muted);line-height:1.5}
+textarea{width:100%;min-height:190px;resize:vertical;background:#0b1224;color:var(--text);border:1px solid var(--line);border-radius:12px;padding:14px;font:14px ui-monospace,monospace;outline:none}
+textarea:focus{border-color:var(--accent)}.actions{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
+button{border:0;border-radius:10px;padding:11px 16px;font-weight:700;cursor:pointer;background:var(--accent);color:#081126}
+button.secondary{background:#263552;color:var(--text)}button:active{transform:translateY(1px)}
+.stats{color:var(--muted);font-size:14px;margin:12px 0}.note{font-size:13px;color:#b8c5df}
+@media(max-width:600px){body{padding:12px}main{padding:17px;margin:10px auto}}
+</style>
 </head>
-
 <body>
-
-<div class="container">
-
-<h1>🎨 RGB & HEX Picker</h1>
-
-<p class="subtitle">
-Professional Color Picker
-</p>
-
-<!-- Mode Buttons -->
-
-<div class="modeBar">
-
-<button id="rgbBtn" class="modeBtn active">
-🎚 RGB
-</button>
-
-<button id="wheelBtn" class="modeBtn">
-🎨 Wheel
-</button>
-
-</div>
-
-<!-- Preview -->
-
-<div class="previewSection">
-
-<div id="preview"></div>
-
-<div class="hexContainer">
-
-<input
-type="text"
-id="hexCode"
-readonly
-value="#000000">
-
-<button id="copyBtn">
-📋 Copy
-</button>
-
-</div>
-
-</div>
-
-<!-- Color Wheel -->
-
-<div id="wheelPanel">
-
-<input
-type="color"
-id="colorWheel"
-value="#000000">
-
-</div>
-
-<!-- RGB Sliders -->
-
-<div id="rgbPanel">
-
-<div class="slider">
-
-<label>
-Red
-<span id="rValue">0</span>
-</label>
-
-<input
-type="range"
-id="red"
-min="0"
-max="255"
-value="0">
-
-</div>
-
-<div class="slider">
-
-<label>
-Green
-<span id="gValue">0</span>
-</label>
-
-<input
-type="range"
-id="green"
-min="0"
-max="255"
-value="0">
-
-</div>
-
-<div class="slider">
-
-<label>
-Blue
-<span id="bValue">0</span>
-</label>
-
-<input
-type="range"
-id="blue"
-min="0"
-max="255"
-value="0">
-
-</div>
-
-</div>
-
-<!-- Search -->
-
-<div class="searchBox">
-
-<input
-type="text"
-id="search"
-placeholder="🔍 Search colour name or HEX...">
-
-</div>
-
-<!-- Colour List -->
-
-<h2>Common Colours</h2>
-
-<div
-id="colorGrid"
-class="colorGrid">
-</div>
-
-</div>
-
-<script src="script.js"></script>
-
+<main>
+  <h1>Safe Link Extractor</h1>
+  <p>Paste text or a list of URLs. The tool extracts web addresses, removes double quotes and commas, and puts one link on each line. It works locally in your browser and never visits the links.</p>
+  <label for="source"><strong>Input text</strong></label>
+  <textarea id="source" placeholder='Paste text here, including lines such as&#10;"https://example.com/page",'></textarea>
+  <div class="actions">
+    <button id="extract">Extract links</button>
+    <button class="secondary" id="copy">Copy results</button>
+    <button class="secondary" id="download">Download .txt</button>
+    <button class="secondary" id="clear">Clear</button>
+  </div>
+  <div class="stats" id="stats">0 safe links extracted</div>
+  <label for="result"><strong>Clean links — one per line</strong></label>
+  <textarea id="result" readonly placeholder="Your extracted links will appear here..."></textarea>
+  <p class="note">For safety, recognized adult-content domains are excluded. No link is opened, previewed, or checked.</p>
+</main>
+<script>
+const blocked = new Set([
+  "sigmapics.net","iamxxx.com"
+]);
+const source = document.getElementById("source");
+const result = document.getElementById("result");
+const stats = document.getElementById("stats");
+function extractLinks(){
+  const matches = source.value.match(/https?:\/\/[^\s"'<>]+/gi) || [];
+  const links = [];
+  const seen = new Set();
+  let filtered = 0;
+  for(let raw of matches){
+    const clean = raw.replace(/[",]+$/g,"").replace(/[)\]}]+$/g,"");
+    try{
+      const u = new URL(clean);
+      if(!["http:","https:"].includes(u.protocol)) continue;
+      const host = u.hostname.toLowerCase().replace(/^www\./,"");
+      if([...blocked].some(d=>host===d || host.endsWith("."+d))){filtered++;continue;}
+      const normalized = u.href;
+      if(!seen.has(normalized)){seen.add(normalized);links.push(normalized);}
+    }catch(e){}
+  }
+  result.value = links.join("\n");
+  stats.textContent = `${links.length} safe unique link${links.length===1?"":"s"} extracted${filtered?` · ${filtered} adult-domain link(s) excluded`:""}`;
+}
+document.getElementById("extract").addEventListener("click",extractLinks);
+document.getElementById("copy").addEventListener("click",async()=>{
+  if(!result.value){stats.textContent="Nothing to copy yet — extract links first.";return;}
+  try{await navigator.clipboard.writeText(result.value);stats.textContent="Copied results to clipboard.";}
+  catch(e){result.select();document.execCommand("copy");stats.textContent="Copy attempted. If needed, select and copy the result manually.";}
+});
+document.getElementById("download").addEventListener("click",()=>{
+  if(!result.value){stats.textContent="Nothing to download yet — extract links first.";return;}
+  const blob=new Blob([result.value+"\n"],{type:"text/plain;charset=utf-8"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="extracted-links.txt";a.click();URL.revokeObjectURL(a.href);
+});
+document.getElementById("clear").addEventListener("click",()=>{source.value="";result.value="";stats.textContent="0 safe links extracted";});
+</script>
 </body>
 </html>
