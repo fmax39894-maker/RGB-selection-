@@ -14,7 +14,7 @@ const VIDEO_HINT = /(?:videoplayback|video|manifest|\.m3u8|\.mpd)/i;
 const rate = new Map();
 
 app.disable('x-powered-by');
-app.use(express.json({ limit: '24kb' }));
+app.use(express.json({ limit: '6mb' }));
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1h' }));
 app.use((req, res, next) => {
   const now = Date.now(); const key = req.ip || req.socket.remoteAddress || 'unknown';
@@ -79,7 +79,11 @@ async function fetchPublicPage(raw) {
       if (!loc) throw new Error('The website returned an incomplete redirect.');
       current = new URL(loc, current).href; continue;
     }
-    if (!response.ok) throw new Error(`The website responded with HTTP ${response.status}.`);
+    if (!response.ok) {
+      if (response.status === 403) throw new Error('HTTP 403: This website is blocking requests from the LINKFINDER server. The page may still open in your browser. This is a website-side restriction, not an extractor-format error. Try another public page, or use the Page Source fallback if the site makes its HTML available.');
+      if (response.status === 429) throw new Error('HTTP 429: This website is rate-limiting automated requests. Wait before trying again.');
+      throw new Error(`The website responded with HTTP ${response.status}.`);
+    }
     const type = (response.headers.get('content-type') || '').toLowerCase();
     if (!type.includes('text/html') && !type.includes('application/xhtml+xml')) throw new Error('This is not an HTML webpage. Paste the page URL, not a media-file URL.');
     return { html: await readLimited(response), finalUrl: current, contentType: type };
@@ -122,6 +126,18 @@ async function scanOne(raw) {
 app.post('/api/extract', async (req, res) => {
   try { res.json(await scanOne(req.body?.url)); }
   catch (e) { res.status(400).json({ error: e.message || 'The scan could not be completed.' }); }
+});
+app.post('/api/extract-source', async (req, res) => {
+  try {
+    const rawUrl = String(req.body?.url || '').trim();
+    const html = req.body?.html;
+    if (!rawUrl || rawUrl.length > 2048) throw new Error('Enter the public webpage URL (maximum 2,048 characters).');
+    const parsed = await validatePublicUrl(rawUrl);
+    if (typeof html !== 'string' || !html.trim()) throw new Error('Paste the webpage HTML source first.');
+    if (Buffer.byteLength(html, 'utf8') > MAX_HTML) throw new Error('The pasted HTML is larger than the 6 MB scan limit.');
+    const links = extractLinks(html, parsed.href);
+    res.json({ inputUrl: parsed.href, pageUrl: parsed.href, count: links.length, links, note: links.length ? '' : 'No direct video URLs were found in the supplied HTML source.' });
+  } catch (e) { res.status(400).json({ error: e.message || 'The supplied page source could not be scanned.' }); }
 });
 app.post('/api/batch', async (req, res) => {
   const urls = Array.isArray(req.body?.urls) ? req.body.urls : [];
