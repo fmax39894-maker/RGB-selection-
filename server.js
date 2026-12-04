@@ -1,3 +1,4 @@
+'use strict';
 const express = require('express');
 const cheerio = require('cheerio');
 const dns = require('node:dns').promises;
@@ -5,117 +6,133 @@ const net = require('node:net');
 const path = require('node:path');
 
 const app = express();
-app.use(express.json({ limit: '20kb' }));
-app.use(express.static(path.join(__dirname, 'public')));
+const PORT = Number(process.env.PORT) || 3000;
+const MAX_HTML = 6 * 1024 * 1024;
+const MAX_URLS = 10;
+const VIDEO_EXT = /\.(?:mp4|webm|mov|m4v|ogv|ogg|m3u8|mpd)(?:$|[?#])/i;
+const VIDEO_HINT = /(?:videoplayback|video|manifest|\.m3u8|\.mpd)/i;
+const rate = new Map();
+
+app.disable('x-powered-by');
+app.use(express.json({ limit: '24kb' }));
+app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1h' }));
+app.use((req, res, next) => {
+  const now = Date.now(); const key = req.ip || req.socket.remoteAddress || 'unknown';
+  const entry = rate.get(key) || { start: now, count: 0 };
+  if (now - entry.start > 60_000) { entry.start = now; entry.count = 0; }
+  entry.count++; rate.set(key, entry);
+  if (entry.count > 30 && req.path.startsWith('/api/')) return res.status(429).json({ error: 'Too many scans. Please wait a minute and try again.' });
+  next();
+});
 
 function isPrivateAddress(ip) {
   if (net.isIPv4(ip)) {
-    const p = ip.split('.').map(Number);
-    return p[0] === 10 || p[0] === 127 || p[0] === 0 ||
-      (p[0] === 169 && p[1] === 254) || (p[0] === 172 && p[1] >= 16 && p[1] <= 31) ||
-      (p[0] === 192 && p[1] === 168) || p[0] >= 224;
+    const [a,b] = ip.split('.').map(Number);
+    return a === 0 || a === 10 || a === 127 || a >= 224 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127);
   }
   if (net.isIPv6(ip)) {
     const x = ip.toLowerCase();
-    return x === '::1' || x === '::' || x.startsWith('fc') || x.startsWith('fd') || x.startsWith('fe80:') || x.startsWith('::ffff:127.');
+    return x === '::' || x === '::1' || x.startsWith('fc') || x.startsWith('fd') || x.startsWith('fe80:') || x.startsWith('ff') || x.startsWith('::ffff:127.') || x.startsWith('::ffff:10.') || x.startsWith('::ffff:192.168.');
   }
   return true;
 }
-
 async function validatePublicUrl(raw) {
   let u;
-  try { u = new URL(raw); } catch { throw new Error('Please enter a valid webpage URL.'); }
-  if (!['http:', 'https:'].includes(u.protocol)) throw new Error('Only HTTP and HTTPS webpage URLs are supported.');
-  if (u.username || u.password) throw new Error('URLs containing login credentials are not supported.');
-  const host = u.hostname.toLowerCase();
-  if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local')) throw new Error('Private/local addresses are not supported.');
-  if (net.isIP(host)) {
-    if (isPrivateAddress(host)) throw new Error('Private network addresses are not supported.');
-  } else {
-    const records = await dns.lookup(host, { all: true });
-    if (!records.length || records.some(r => isPrivateAddress(r.address))) throw new Error('This host does not resolve to a public address.');
+  try { u = new URL(raw); } catch { throw new Error('Enter a complete, valid webpage URL, including https://'); }
+  if (!['http:', 'https:'].includes(u.protocol)) throw new Error('Only public HTTP and HTTPS webpages are supported.');
+  if (u.username || u.password) throw new Error('URLs containing embedded login credentials are not allowed.');
+  const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (!host || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')) throw new Error('Private or local network addresses are not supported.');
+  if (net.isIP(host)) { if (isPrivateAddress(host)) throw new Error('Private network addresses are not supported.'); }
+  else {
+    let records;
+    try { records = await dns.lookup(host, { all: true, verbatim: true }); } catch { throw new Error('The website domain could not be reached or resolved.'); }
+    if (!records.length || records.some(r => isPrivateAddress(r.address))) throw new Error('This website does not resolve exclusively to public addresses.');
   }
   return u;
 }
-
-async function safeFetch(startUrl) {
-  let current = startUrl;
-  for (let i = 0; i < 5; i++) {
-    await validatePublicUrl(current);
-    const response = await fetch(current, {
-      redirect: 'manual',
-      signal: AbortSignal.timeout(15000),
-      headers: { 'user-agent': 'Mozilla/5.0 (compatible; PublicVideoLinkExtractor/1.0)', 'accept': 'text/html,application/xhtml+xml' }
-    });
-    if ([301,302,303,307,308].includes(response.status)) {
-      const location = response.headers.get('location');
-      if (!location) throw new Error('The website returned an invalid redirect.');
-      current = new URL(location, current).href;
-      continue;
-    }
-    if (!response.ok) throw new Error(`The webpage returned HTTP ${response.status}.`);
-    const type = response.headers.get('content-type') || '';
-    if (!type.includes('text/html') && !type.includes('application/xhtml+xml')) throw new Error('The supplied URL does not appear to be an HTML webpage.');
-    const html = await response.text();
-    if (html.length > 8_000_000) throw new Error('This webpage is too large to process (8 MB limit).');
-    return { html, finalUrl: current };
+async function readLimited(response) {
+  const reader = response.body?.getReader();
+  if (!reader) return '';
+  const chunks = []; let size = 0;
+  while (true) {
+    const { done, value } = await reader.read(); if (done) break;
+    size += value.byteLength;
+    if (size > MAX_HTML) { await reader.cancel(); throw new Error('The webpage is larger than the 6 MB scan limit.'); }
+    chunks.push(Buffer.from(value));
   }
-  throw new Error('Too many redirects.');
+  return Buffer.concat(chunks).toString('utf8');
 }
-
-function extractLinks(html, pageUrl) {
-  const $ = cheerio.load(html);
-  const found = new Map();
-  const add = (raw, source) => {
-    if (!raw || typeof raw !== 'string') return;
-    let value = raw.trim().replaceAll('&amp;', '&').replaceAll('\\/', '/');
-    if (!value || value.startsWith('data:') || value.startsWith('blob:')) return;
+async function fetchPublicPage(raw) {
+  let current = raw;
+  for (let hop = 0; hop <= 5; hop++) {
+    await validatePublicUrl(current);
+    let response;
     try {
-      const url = new URL(value, pageUrl);
-      if (!['http:', 'https:'].includes(url.protocol)) return;
-      const looksVideo = /\.(mp4|webm|mov|m4v|ogv)(?:$|[?#])/i.test(url.href) || /video|videoplayback|manifest/i.test(url.pathname);
-      if (looksVideo && !found.has(url.href)) found.set(url.href, { url: url.href, source });
+      response = await fetch(current, {
+        redirect: 'manual', signal: AbortSignal.timeout(18_000),
+        headers: { 'user-agent': 'Mozilla/5.0 (compatible; LinkFinderPublic/2.0)', 'accept': 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5' }
+      });
+    } catch (e) { if (e.name === 'TimeoutError') throw new Error('The website took too long to respond.'); throw new Error('Could not connect to this website. It may block automated requests.'); }
+    if ([301,302,303,307,308].includes(response.status)) {
+      const loc = response.headers.get('location');
+      if (!loc) throw new Error('The website returned an incomplete redirect.');
+      current = new URL(loc, current).href; continue;
+    }
+    if (!response.ok) throw new Error(`The website responded with HTTP ${response.status}.`);
+    const type = (response.headers.get('content-type') || '').toLowerCase();
+    if (!type.includes('text/html') && !type.includes('application/xhtml+xml')) throw new Error('This is not an HTML webpage. Paste the page URL, not a media-file URL.');
+    return { html: await readLimited(response), finalUrl: current, contentType: type };
+  }
+  throw new Error('The webpage redirected too many times.');
+}
+function extractLinks(html, pageUrl) {
+  const $ = cheerio.load(html); const found = new Map();
+  const add = (raw, source, label = '') => {
+    if (typeof raw !== 'string') return;
+    let value = raw.trim().replaceAll('&amp;', '&').replaceAll('\\/', '/').replace(/^['"]|['"]$/g, '');
+    if (!value || /^(?:data|blob|javascript):/i.test(value)) return;
+    try {
+      const u = new URL(value, pageUrl); if (!['http:', 'https:'].includes(u.protocol)) return;
+      const url = u.href;
+      if (!(VIDEO_EXT.test(url) || VIDEO_HINT.test(u.pathname))) return;
+      if (!found.has(url)) found.set(url, { url, source, label: label || inferLabel(url), type: inferType(url), direct: VIDEO_EXT.test(url) });
     } catch {}
   };
-  $('video').each((_, el) => {
-    add($(el).attr('src'), 'video element');
-    add($(el).attr('data-src'), 'video element');
-    $(el).find('source').each((__, s) => { add($(s).attr('src'), 'source element'); add($(s).attr('data-src'), 'source element'); });
+  const inferLabel = (url) => { try { return decodeURIComponent(new URL(url).pathname.split('/').pop()).slice(0, 90) || 'Video'; } catch { return 'Video'; } };
+  const inferType = (url) => { const m = url.match(/\.(mp4|webm|mov|m4v|ogv|ogg|m3u8|mpd)(?:$|[?#])/i); return m ? m[1].toUpperCase() : 'VIDEO'; };
+  $('video, source').each((_, el) => { const e = $(el); add(e.attr('src'), 'Video/source element'); add(e.attr('data-src'), 'Lazy-loaded video element'); add(e.attr('data-video-src'), 'Video data attribute'); });
+  $('a, link, meta').each((_, el) => { const e = $(el); const tag = el.tagName.toLowerCase(); add(e.attr('href'), `${tag} link`); add(e.attr('content'), 'Metadata'); add(e.attr('data-src'), 'Lazy-loaded media'); });
+  $('video').each((_, el) => add($(el).attr('poster'), 'Video poster (not a video)', 'Poster image'));
+  $('script[type="application/ld+json"]').each((_, el) => {
+    try { const data = JSON.parse($(el).text()); const walk = (v) => { if (!v) return; if (typeof v === 'string') add(v, 'Structured data'); else if (Array.isArray(v)) v.forEach(walk); else if (typeof v === 'object') Object.values(v).forEach(walk); }; walk(data); } catch {}
   });
-  $('source, a, meta').each((_, el) => {
-    const tag = el.tagName.toLowerCase();
-    add($(el).attr('src'), tag);
-    add($(el).attr('href'), tag);
-    add($(el).attr('content'), tag);
-    add($(el).attr('data-src'), tag);
-  });
-  const patterns = [/(?:https?:)?\\?\/?\\?\/[A-Za-z0-9._~:/?#\[\]@!$&'()*+,;=%-]+?\.(?:mp4|webm|mov|m4v|ogv)(?:\?[A-Za-z0-9._~:/?#\[\]@!$&'()*+,;=%-]*)?/gi];
-  for (const pattern of patterns) {
-    for (const match of html.matchAll(pattern)) add(match[0].replaceAll('\\/', '/'), 'page source');
-  }
-  return [...found.values()].slice(0, 100);
+  const patterns = [/(?:https?:)?\\?\/\\?\/[A-Za-z0-9._~:/?#\[\]@!$&'()*+,;=%-]+?\.(?:mp4|webm|mov|m4v|ogv|ogg|m3u8|mpd)(?:\?[A-Za-z0-9._~:/?#\[\]@!$&'()*+,;=%-]*)?/gi];
+  for (const re of patterns) for (const m of html.matchAll(re)) add(m[0], 'Page source');
+  // Remove poster images from downloadable results; posters are not video files.
+  return [...found.values()].filter(x => x.source !== 'Video poster (not a video)').slice(0, 100);
 }
-
+async function scanOne(raw) {
+  const input = String(raw || '').trim(); if (!input || input.length > 2048) throw new Error('Enter a webpage URL (maximum 2,048 characters).');
+  const parsed = await validatePublicUrl(input);
+  const page = await fetchPublicPage(parsed.href);
+  const links = extractLinks(page.html, page.finalUrl);
+  return { inputUrl: parsed.href, pageUrl: page.finalUrl, count: links.length, links, note: links.length ? '' : 'No direct video files were exposed in the page HTML. The site may load media dynamically, require scripts, or block automated access.' };
+}
 app.post('/api/extract', async (req, res) => {
-  try {
-    const input = String(req.body?.url || '').trim();
-    if (!input || input.length > 2048) return res.status(400).json({ error: 'Enter a webpage URL (maximum 2048 characters).' });
-    const parsed = await validatePublicUrl(input);
-    const pexels = parsed.hostname === 'pexels.com' || parsed.hostname.endsWith('.pexels.com');
-    let result;
-    if (pexels) {
-      const match = parsed.pathname.match(/(?:video\/)(?:[^/]+-)?(\d+)(?:\/|$)/);
-      if (match) {
-        // Pexels' public webpage HTML is parsed below; no API key or access-control bypass is used.
-        result = await safeFetch(parsed.href);
-      } else result = await safeFetch(parsed.href);
-    } else result = await safeFetch(parsed.href);
-    const links = extractLinks(result.html, result.finalUrl);
-    res.json({ pageUrl: result.finalUrl, count: links.length, links, note: links.length ? '' : 'No direct video files were exposed in the page HTML. The site may load video dynamically or restrict automated access.' });
-  } catch (err) {
-    res.status(400).json({ error: err.message || 'Could not extract links from this webpage.' });
-  }
+  try { res.json(await scanOne(req.body?.url)); }
+  catch (e) { res.status(400).json({ error: e.message || 'The scan could not be completed.' }); }
 });
-
-const port = process.env.PORT || 3000;
-app.listen(port, '0.0.0.0', () => console.log(`Video extractor running on port ${port}`));
+app.post('/api/batch', async (req, res) => {
+  const urls = Array.isArray(req.body?.urls) ? req.body.urls : [];
+  if (!urls.length || urls.length > MAX_URLS) return res.status(400).json({ error: `Add between 1 and ${MAX_URLS} webpage URLs.` });
+  const results = [];
+  for (const url of urls) {
+    try { results.push({ ok: true, ...(await scanOne(url)) }); }
+    catch (e) { results.push({ ok: false, inputUrl: String(url).slice(0, 2048), error: e.message || 'Scan failed.' }); }
+  }
+  res.json({ total: results.length, results });
+});
+app.get('/api/health', (_req, res) => res.json({ ok: true, name: 'LINKFINDER', version: '2.0.0', mode: 'public-pages-only' }));
+app.use((err, _req, res, _next) => { res.status(400).json({ error: err?.type === 'entity.too.large' ? 'Request too large.' : 'Invalid request. Please try again.' }); });
+app.listen(PORT, '0.0.0.0', () => console.log(`LINKFINDER PRO listening on ${PORT}`));
