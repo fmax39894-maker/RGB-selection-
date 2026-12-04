@@ -1,8 +1,8 @@
 {
   "name": "linkfinder-pro-public-video-extractor",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
-  "description": "A professional public-webpage video URL finder. No paid API or API key required.",
+  "description": "A public video URL finder with response and file-signature verification. No paid API or API key required.",
   "main": "server.js",
   "scripts": { "start": "node server.js", "check": "node --check server.js" },
   "engines": { "node": ">=20" },
