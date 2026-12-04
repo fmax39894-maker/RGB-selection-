@@ -1,10 +1,10 @@
 {
-  "name": "linkfinder-pro-public-video-extractor",
-  "version": "3.0.0",
+  "name": "linkfinder-pro",
+  "version": "3.1.0",
   "private": true,
-  "description": "A public video URL finder with response and file-signature verification. No paid API or API key required.",
+  "description": "Public webpage video link finder with verification and diagnostics",
   "main": "server.js",
-  "scripts": { "start": "node server.js", "check": "node --check server.js" },
+  "scripts": { "start": "node server.js" },
   "engines": { "node": ">=20" },
   "dependencies": { "cheerio": "^1.0.0", "express": "^4.21.2" }
 }
